@@ -45,10 +45,10 @@ import (
 // hash) to survive mempool loss from node overload or a crash. "already known"
 // / "nonce too low" send errors are benign no-ops.
 
-const (
-	gasLimitNative = 21000
-	gasPrice       = 25
-)
+const gasLimitNative = 21000
+
+// gasPrice in wei. Nodes reject every tx priced below the chain's minBaseFee.
+var gasPrice = big.NewInt(25)
 
 type txState struct {
 	signed    *types.Transaction
@@ -261,6 +261,7 @@ func main() {
 	rps := flag.Int("rps", 1000, "Target transactions issued per second")
 	targetTxs := flag.Uint64("txs", 0, "Stop after at least this many mined txs; 0 means run until interrupted")
 	runDuration := flag.Duration("duration", 0, "Stop after this duration; 0 means run until interrupted or --txs is reached")
+	gasPriceFlag := flag.Uint64("gasprice", 25, "Gas price in wei. Must be at least the chain's minBaseFee, or the run mines nothing (25000000000 = 25 gwei).")
 	resubmitFlag := flag.Duration("resubmit", resubmitInterval, "Re-send still-in-flight txs after this long. Set above the worst block latency (e.g. failover proposer stalls) to avoid resubmit storms.")
 	inflightCapFlag := flag.Int("inflight", 0, "Absolute in-flight cap (nonces ahead of last-mined). 0 = rps/inflightDivisor.")
 	overshootFlag := flag.Float64("overshoot", 0, "Issue this fraction above -rps to offset reject/jitter losses so mined lands at-or-above target (e.g. 0.01 = 1% over). Still bounded by the in-flight cap.")
@@ -269,6 +270,7 @@ func main() {
 	scrapeFlag := flag.String("scrape", "", "Comma-separated RPC URLs to scrape /ext/metrics from at run start/end (decoupled from -rpc). Empty = scrape the -rpc nodes. Lets you send to the tracker but observe every validator.")
 	sampleFlag := flag.Duration("sample", 0, "If >0, scrape a focused set of rate/gauge node metrics every interval (e.g. 1s) and print compact SAMPLE rows. Forces -tui=false. Reveals per-second dynamics the begin/end panel hides.")
 	flag.Parse()
+	gasPrice.SetUint64(*gasPriceFlag)
 
 	if *rps <= 0 {
 		fmt.Println("--rps must be > 0")
@@ -675,7 +677,7 @@ func sendWorker(
 	address common.Address,
 ) {
 	for nonce := range sendCh {
-		tx := types.NewTransaction(nonce, address, big.NewInt(1), gasLimitNative, big.NewInt(gasPrice), nil)
+		tx := types.NewTransaction(nonce, address, big.NewInt(1), gasLimitNative, gasPrice, nil)
 		signed, err := types.SignTx(tx, signer, key)
 		if err != nil {
 			fmt.Printf("sign nonce %d: %v\n", nonce, err)
