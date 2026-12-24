@@ -48,6 +48,9 @@ Or grab a prebuilt binary (linux/darwin, amd64/arm64) from
   endpoints that fall behind the tip are dropped and rejoin when caught up.
 - `-key` (required): file holding the issuer private key as 64 hex characters.
   The account must be funded; bombard checks the balance at startup.
+- `-gasprice`: gas price in wei, default 25. Set it to at least the `minBaseFee`
+  of the chain, for example `25000000000` for 25 gwei. Below that the node
+  rejects every transaction and nothing is mined.
 
 Everything else has defaults; see `-h`.
 
